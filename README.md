@@ -27,7 +27,7 @@ podman exec -u www-data nextcloud php occ app:enable news
 
 ## Update
 
-The fork is released from `main` by the build workflow. Install a newer release with the same deploy commands using the new `V`, replacing the existing app folder before extracting and running `occ upgrade`:
+The fork is released from the default branch (`master`) by the build workflow. Install a newer release with the same deploy commands using the new `V`, replacing the existing app folder before extracting and running `occ upgrade`:
 
 ```sh
 podman exec -u www-data nextcloud php occ upgrade
