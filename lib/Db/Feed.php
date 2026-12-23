@@ -80,6 +80,8 @@ class Feed extends Entity implements IAPI, \JsonSerializable
     /** @var int */
     protected $maxUnreadAge = 0;
     /** @var int */
+    protected $refreshInterval = 1;
+    /** @var int */
     protected $updateErrorCount = 0;
     /** @var string|null */
     protected $lastUpdateError = '';
@@ -115,6 +117,7 @@ class Feed extends Entity implements IAPI, \JsonSerializable
         $this->addType('pinned', 'boolean');
         $this->addType('updateMode', 'integer');
         $this->addType('maxUnreadAge', 'integer');
+        $this->addType('refreshInterval', 'integer');
         $this->addType('updateErrorCount', 'integer');
         $this->addType('lastUpdateError', 'string');
         $this->addType('basicAuthUser', 'string');
@@ -273,7 +276,24 @@ class Feed extends Entity implements IAPI, \JsonSerializable
      */
     public function getUnreadCount(): int
     {
-        return $this->unreadCount;
+        return (int)($this->unreadCount ?? 0);
+    }
+
+    public function getRefreshInterval(): int
+    {
+        $interval = (int)($this->refreshInterval ?? 1);
+        return max(1, min(24, $interval));
+    }
+
+    public function setRefreshInterval(int $refreshInterval): Feed
+    {
+        $refreshInterval = max(1, min(24, $refreshInterval));
+        if ($this->refreshInterval !== $refreshInterval) {
+            $this->refreshInterval = $refreshInterval;
+            $this->markFieldUpdated('refreshInterval');
+        }
+
+        return $this;
     }
 
     /**
@@ -370,6 +390,7 @@ class Feed extends Entity implements IAPI, \JsonSerializable
             'pinned',
             'updateMode',
             'maxUnreadAge',
+            'refreshInterval',
             'updateErrorCount',
             'lastUpdateError',
             'basicAuthUser',
@@ -747,7 +768,8 @@ class Feed extends Entity implements IAPI, \JsonSerializable
                 'lastUpdateError',
                 'items',
                 'nextUpdateTime',
-                'maxUnreadAge'
+                'maxUnreadAge',
+                'refreshInterval'
             ]
         );
     }
@@ -763,6 +785,7 @@ class Feed extends Entity implements IAPI, \JsonSerializable
             'fullTextEnabled' => $this->getFullTextEnabled(),
             'updateMode' => $this->getUpdateMode(),
             'maxUnreadAge' => $this->getMaxUnreadAge(),
+            'refreshInterval' => $this->getRefreshInterval(),
             'isPinned' => $this->getPinned(),
             'nextUpdateTime' => $this->getNextUpdateTime(),
         ];

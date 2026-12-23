@@ -19,7 +19,7 @@
 				<span style="cursor: pointer;padding: 10px;font-weight: bold;" @click="removeError()">X</span>
 			</div>
 		</div>
-		<div id="news-app">
+		<div id="news-app" :class="{ 'news-theme-calino': theme === 'calino' }">
 			<div id="content-display" :class="{ playing: playingItem }">
 				<Sidebar />
 				<RouterView />
@@ -66,6 +66,10 @@ export default defineComponent({
 			return this.$store.state.items.playingItem
 		},
 
+		theme() {
+			return this.$store.getters.theme
+		},
+
 		...mapState(['app']),
 	},
 
@@ -101,6 +105,43 @@ export default defineComponent({
 		display: flex;
 		flex-direction: column;
 		width: 100%;
+	}
+
+	#news-app.news-theme-calino {
+		color-scheme: dark;
+		--color-main-background: #1f1e1d;
+		--color-main-background-rgb: 31, 30, 29;
+		--color-main-background-blur: rgba(31, 30, 29, .9);
+		--color-background-hover: #262624;
+		--color-background-dark: #2a2927;
+		--color-border: #3d3d3a;
+		--color-border-dark: #3d3d3a;
+		--color-main-text: #d1cfc5;
+		--color-text-maxcontrast: #a8a69d;
+		--color-primary-element: #1a8fe3;
+		--color-primary-element-text: #1f1e1d;
+		--color-primary-element-light: #243447;
+		--color-primary-element-hover: #2a9df0;
+		background-color: #1f1e1d;
+		color: #d1cfc5;
+	}
+
+	#news-app.news-theme-calino .app-navigation,
+	#news-app.news-theme-calino #app-content {
+		background-color: #1f1e1d;
+		color: #d1cfc5;
+	}
+
+	.nav-dragging {
+		opacity: .45;
+	}
+
+	.nav-drop-before {
+		box-shadow: inset 0 2px 0 0 var(--color-primary-element);
+	}
+
+	.nav-drop-after {
+		box-shadow: inset 0 -2px 0 0 var(--color-primary-element);
 	}
 
 	#warning-box {

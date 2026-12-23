@@ -63,9 +63,10 @@ export class FeedService {
 	 * @param param0.preventUpdate {boolean} enable/disable feed sync
 	 * @param param0.title {String} title of feed to display
 	 * @param param0.maxUnreadAge {Number} maximum unread article age in days, or zero to disable
+	 * @param param0.refreshInterval {Number} minimum hours between automatic refreshes (1-24)
 	 * @return Null value is returned on success
 	 */
-	static updateFeed({ feedId, pinned, ordering, fullTextEnabled, updateMode, preventUpdate, title, maxUnreadAge }: { feedId: number, pinned?: boolean, ordering?: FEED_ORDER, fullTextEnabled?: boolean, updateMode?: FEED_UPDATE_MODE, preventUpdate?: boolean, title?: string, maxUnreadAge?: number }): Promise<AxiosResponse> {
+	static updateFeed({ feedId, pinned, ordering, fullTextEnabled, updateMode, preventUpdate, title, maxUnreadAge, refreshInterval }: { feedId: number, pinned?: boolean, ordering?: FEED_ORDER, fullTextEnabled?: boolean, updateMode?: FEED_UPDATE_MODE, preventUpdate?: boolean, title?: string, maxUnreadAge?: number, refreshInterval?: number }): Promise<AxiosResponse> {
 		return axios.patch(API_ROUTES.FEED + `/${feedId}`, {
 			pinned,
 			ordering,
@@ -74,6 +75,7 @@ export class FeedService {
 			preventUpdate,
 			title,
 			maxUnreadAge,
+			refreshInterval,
 		})
 	}
 
@@ -92,7 +94,32 @@ export class FeedService {
 	}
 
 	/**
-	 * Deletes a feed
+	 * Request an immediate fetch of a single feed
+	 *
+	 * @param param0 Data for the feed
+	 * @param param0.feedId {Number} ID of the feed to refresh
+	 * @return Updated unread count for the feed
+	 */
+	static refreshFeed({ feedId }: { feedId: number }): Promise<AxiosResponse> {
+		return axios.post(API_ROUTES.FEED + `/${feedId}/update`)
+	}
+
+	/**
+	 * Set a custom feed icon from a PNG/JPEG/WebP data URL
+	 *
+	 * @param param0 Data for the feed
+	 * @param param0.feedId {Number} ID of the feed
+	 * @param param0.icon {String|null} data URL (null resets to the automatic icon)
+	 */
+	static setFeedIcon({ feedId, icon }: { feedId: number, icon: string | null }): Promise<AxiosResponse> {
+		if (icon === null) {
+			return axios.delete(API_ROUTES.FEED + `/${feedId}/icon`)
+		}
+		return axios.post(API_ROUTES.FEED + `/${feedId}/icon`, { icon })
+	}
+
+	/**
+	 * Delete a feed
 	 *
 	 * @param param0 Data for the feed
 	 * @param param0.feedId {Number} ID number of feed to delete

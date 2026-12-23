@@ -242,7 +242,8 @@ class FeedController extends Controller
         ?int $folderId = -1,
         ?string $title = null,
         ?bool $preventUpdate = null,
-        ?int $maxUnreadAge = null
+        ?int $maxUnreadAge = null,
+        ?int $refreshInterval = null
     ) {
         try {
             $feed = $this->feedService->find($this->getUserId(), $feedId);
@@ -265,6 +266,9 @@ class FeedController extends Controller
         }
         if ($maxUnreadAge !== null) {
             $feed->setMaxUnreadAge($maxUnreadAge);
+        }
+        if ($refreshInterval !== null) {
+            $feed->setRefreshInterval($refreshInterval);
         }
         if ($ordering !== null) {
             $feed->setOrdering($ordering);

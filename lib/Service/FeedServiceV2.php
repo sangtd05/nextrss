@@ -610,7 +610,14 @@ class FeedServiceV2 extends Service
      */
     public function fetchAll(): void
     {
+        $now = time();
         foreach ($this->findAll() as $feed) {
+            $lastModified = $feed->getLastModified();
+            $lastFetch = $lastModified === null ? 0 : intdiv((int)$lastModified, 1000000);
+            $interval = $feed->getRefreshInterval() * 3600;
+            if ($lastFetch > 0 && ($now - $lastFetch) < $interval) {
+                continue;
+            }
             $this->fetch($feed);
         }
     }
@@ -672,6 +679,16 @@ class FeedServiceV2 extends Service
                         $logoHash = $this->appData->getFileContent(Constants::LOGO_INFO_DIR, $filename);
                         $activeLogoHashes[$logoHash] = true;
                     }
+                }
+            }
+        }
+
+        $customFolder = $this->appData->getAppFolder(Constants::LOGO_CUSTOM_DIR);
+        if ($customFolder) {
+            foreach ($customFolder->getDirectoryListing() as $file) {
+                $filename = $file->getName();
+                if (preg_match('/^[a-f0-9]+$/', $filename) && !isset($activeUrlHashes[$filename])) {
+                    $file->delete();
                 }
             }
         }

@@ -83,7 +83,8 @@ class PageController extends Controller
             'disableRefresh',
             'displaymode',
             'splitmode',
-            'starredOpenState'
+            'starredOpenState',
+            'theme'
         ];
 
         foreach ($userSettingsString as $setting) {
@@ -94,6 +95,20 @@ class PageController extends Controller
                 '0'
             ));
         }
+
+        $this->initialState->provideInitialState('unreadHideEmpty', $this->userConfig->getValueString(
+            $this->getUserId(),
+            $this->appName,
+            'unreadHideEmpty',
+            '1'
+        ));
+
+        $this->initialState->provideInitialState('feedOrder', $this->userConfig->getValueString(
+            $this->getUserId(),
+            $this->appName,
+            'feedOrder',
+            '{}'
+        ));
 
         $this->initialState->provideInitialState('mediaOptions', $this->userConfig->getValueString(
             $this->getUserId(),

@@ -26,6 +26,9 @@ export type AppInfoState = {
 	preventReadOnScroll: boolean
 	showAll: boolean
 	disableRefresh: boolean
+	theme: string
+	unreadHideEmpty: boolean
+	feedOrder: string
 	lastViewedFeedId: string
 	lastViewedFeedType: string
 	starredOpenState: boolean
@@ -72,6 +75,9 @@ const state: AppInfoState = reactive({
 	preventReadOnScroll: loadState('news', 'preventReadOnScroll', null) === '1',
 	showAll: loadState('news', 'showAll', null) === '1',
 	disableRefresh: loadState('news', 'disableRefresh', null) === '1',
+	theme: loadState('news', 'theme', 'default') || 'default',
+	unreadHideEmpty: loadState('news', 'unreadHideEmpty', '1') !== '0',
+	feedOrder: loadState('news', 'feedOrder', '{}'),
 	lastViewedFeedId: loadState('news', 'lastViewedFeedId', '0'),
 	lastViewedFeedType: loadState('news', 'lastViewedFeedType', '6'),
 	starredOpenState: loadState('news', 'starredOpenState', null) === '1',
@@ -111,6 +117,15 @@ const getters = {
 	},
 	disableRefresh(state: AppInfoState) {
 		return state.disableRefresh
+	},
+	theme(state: AppInfoState) {
+		return state.theme
+	},
+	unreadHideEmpty(state: AppInfoState) {
+		return state.unreadHideEmpty
+	},
+	feedOrder(state: AppInfoState) {
+		return state.feedOrder
 	},
 	lastViewedFeedId(state: AppInfoState) {
 		return state.lastViewedFeedId
@@ -195,6 +210,24 @@ export const mutations = {
 		{ value }: { value: boolean },
 	) {
 		state.disableRefresh = value
+	},
+	theme(
+		state: AppInfoState,
+		{ value }: { value: string },
+	) {
+		state.theme = value
+	},
+	unreadHideEmpty(
+		state: AppInfoState,
+		{ value }: { value: boolean },
+	) {
+		state.unreadHideEmpty = value
+	},
+	feedOrder(
+		state: AppInfoState,
+		{ value }: { value: string },
+	) {
+		state.feedOrder = value
 	},
 	starredOpenState(
 		state: AppInfoState,

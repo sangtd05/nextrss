@@ -119,6 +119,30 @@ class AppData
     }
 
     /**
+     * Delete an appdata file
+     *
+     * @param string $foldername for the directory
+     * @param string $filename for the file
+     */
+    public function deleteFile(string $foldername, string $filename): void
+    {
+        $folder = $this->getAppFolder($foldername);
+        if (!$folder) {
+            return;
+        }
+        try {
+            if ($folder->fileExists($filename)) {
+                $folder->getFile($filename)->delete();
+            }
+        } catch (GenericFileException|NotPermittedException $e) {
+            $this->logger->info('Deleting appdata file {file} failed: {error}', [
+                'file'   => $foldername.'/'.$filename,
+                'error' => $e->getMessage() ?? 'Unknown'
+            ]);
+        }
+    }
+
+    /**
      * Return mtime from an appdata file
      *
      * @param string $foldername for the directory

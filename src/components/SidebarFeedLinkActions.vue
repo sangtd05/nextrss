@@ -46,6 +46,23 @@
 			{{ t("news", "Default order") }}
 		</NcActionButton>
 		<NcActionButton
+			:disabled="refreshing"
+			:closeAfterClick="true"
+			@click="refresh()">
+			<template #icon>
+				<RefreshIcon />
+			</template>
+			{{ t("news", "Update now") }}
+		</NcActionButton>
+		<NcActionButton
+			:closeAfterClick="true"
+			@click="$emit('openIconDialog')">
+			<template #icon>
+				<ImageIcon />
+			</template>
+			{{ t("news", "Change icon") }}
+		</NcActionButton>
+		<NcActionButton
 			icon="icon-rename"
 			:closeAfterClick="true"
 			@click="rename()">
@@ -80,12 +97,15 @@
 
 import type { Feed } from '../types/Feed.ts'
 
+import { showError } from '@nextcloud/dialogs'
 import { defineComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import ArrowRightIcon from 'vue-material-design-icons/ArrowRight.vue'
+import ImageIcon from 'vue-material-design-icons/Image.vue'
 import PinIcon from 'vue-material-design-icons/Pin.vue'
 import PinOffIcon from 'vue-material-design-icons/PinOff.vue'
+import RefreshIcon from 'vue-material-design-icons/Refresh.vue'
 import RssIcon from 'vue-material-design-icons/Rss.vue'
 import { FEED_ORDER } from '../enums/index.ts'
 import { ACTIONS, MUTATIONS } from '../store/index.ts'
@@ -105,6 +125,8 @@ export default defineComponent({
 		PinIcon,
 		PinOffIcon,
 		ArrowRightIcon,
+		RefreshIcon,
+		ImageIcon,
 	},
 
 	props: {
@@ -119,11 +141,13 @@ export default defineComponent({
 
 	emits: {
 		openMoveDialog: () => true,
+		openIconDialog: () => true,
 	},
 
 	data: () => {
 		return {
 			FEED_ORDER,
+			refreshing: false,
 		}
 	},
 
@@ -138,6 +162,21 @@ export default defineComponent({
 	methods: {
 		markRead() {
 			this.$store.dispatch(ACTIONS.FEED_MARK_READ, { feed: this.feed })
+		},
+
+		async refresh() {
+			if (this.refreshing) {
+				return
+			}
+			this.refreshing = true
+			try {
+				await this.$store.dispatch(ACTIONS.FEED_REFRESH, { feed: this.feed })
+			} catch (e) {
+				showError(t('news', 'Unable to refresh feed'))
+				console.error('Unable to refresh feed', e)
+			} finally {
+				this.refreshing = false
+			}
 		},
 
 		setPinned(pinned: boolean) {

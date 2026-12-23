@@ -15,6 +15,10 @@
 					:label="t('news', 'Show all articles')" />
 
 				<NcFormBoxSwitch
+					v-model="unreadHideEmpty"
+					:label="t('news', 'Hide feeds and folders without unread articles')" />
+
+				<NcFormBoxSwitch
 					v-model="oldestFirst"
 					:label="t('news', 'Reverse ordering (oldest on top)')" />
 
@@ -22,6 +26,9 @@
 					v-model="disableRefresh"
 					:label="t('news', 'Disable automatic refresh')" />
 			</NcFormBox>
+			<p class="settings-hint">
+				{{ t('news', 'Drag feeds and folders in the sidebar to reorder them.') }}
+			</p>
 		</NcAppSettingsSection>
 
 		<NcAppSettingsSection id="media-display" :name="t('news', 'Media')">
@@ -81,6 +88,16 @@
 					:key="splitMode.id"
 					:label="splitMode.name"
 					:value="splitMode.id" />
+			</NcRadioGroup>
+			<NcRadioGroup
+				v-model="theme"
+				:label="t('news', 'Theme')">
+				<NcRadioGroupButton
+					label="Nextcloud default"
+					value="default" />
+				<NcRadioGroupButton
+					label="Calino"
+					value="calino" />
 			</NcRadioGroup>
 		</NcAppSettingsSection>
 
@@ -385,6 +402,26 @@ export default defineComponent({
 			set(newValue) {
 				this.$store.commit(MUTATIONS.RESET_ITEM_STATES)
 				this.saveSetting('showAll', newValue)
+			},
+		},
+
+		unreadHideEmpty: {
+			get() {
+				return this.$store.getters.unreadHideEmpty
+			},
+
+			set(newValue) {
+				this.saveSetting('unreadHideEmpty', newValue)
+			},
+		},
+
+		theme: {
+			get() {
+				return this.$store.getters.theme
+			},
+
+			set(newValue) {
+				this.saveSetting('theme', newValue)
 			},
 		},
 

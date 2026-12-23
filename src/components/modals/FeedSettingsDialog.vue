@@ -64,6 +64,21 @@
 				</div>
 				<div class="setting-row">
 					<div>
+						<strong>{{ t('news', 'Refresh interval') }}</strong>
+						<p>{{ t('news', 'Minimum time between automatic fetches of this feed') }}</p>
+					</div>
+					<NcSelect
+						:modelValue="getRefreshIntervalOption(feed)"
+						:options="refreshIntervalOptions"
+						trackBy="value"
+						label="label"
+						:clearable="false"
+						:searchable="false"
+						:inputLabel="t('news', 'Refresh interval')"
+						@update:modelValue="setRefreshIntervalOption" />
+				</div>
+				<div class="setting-row">
+					<div>
 						<strong>{{ t('news', 'Keep read status on update') }}</strong>
 						<p>{{ t('news', 'Do not mark modified articles as unread') }}</p>
 					</div>
@@ -152,7 +167,7 @@
 				</div>
 				<div>
 					<span>{{ t('news', 'Next update') }}</span>
-					<strong>{{ feed.nextUpdateTime && !feed.preventUpdate ? formatDate(feed.nextUpdateTime) : t('news', 'Not available') }}</strong>
+					<strong>{{ getNextUpdate(feed) }}</strong>
 				</div>
 				<div>
 					<span>{{ t('news', 'Consecutive errors') }}</span>
@@ -249,6 +264,18 @@ export default defineComponent({
 				{ value: -1, label: this.t('news', 'Custom number of days') },
 			]
 		},
+
+		refreshIntervalOptions() {
+			return Array.from({ length: 24 }, (_, index) => {
+				const hours = index + 1
+				return {
+					value: hours,
+					label: hours === 1
+						? this.t('news', 'Every hour')
+						: this.t('news', 'Every {hours} hours', { hours }),
+				}
+			})
+		},
 	},
 
 	async mounted() {
@@ -305,6 +332,35 @@ export default defineComponent({
 		setCustomUnreadAge(value: string) {
 			const maxUnreadAge = Math.max(1, parseInt(value, 10) || 1)
 			return this.$store.dispatch(ACTIONS.FEED_SET_MAX_UNREAD_AGE, { feed: this.feed, maxUnreadAge })
+		},
+
+		getRefreshIntervalOption(feed: Feed) {
+			const interval = feed.refreshInterval || 1
+			return this.refreshIntervalOptions.find(({ value }) => value === interval)
+				|| this.refreshIntervalOptions[0]
+		},
+
+		getNextUpdate(feed: Feed) {
+			if (feed.preventUpdate) {
+				return this.t('news', 'Not available')
+			}
+			if (feed.nextUpdateTime) {
+				return formatDate(feed.nextUpdateTime)
+			}
+			const lastModified = Number(feed.lastModified || 0)
+			if (!lastModified) {
+				return this.t('news', 'Not available')
+			}
+			const lastFetch = Math.floor(lastModified / 1000000)
+			const interval = (feed.refreshInterval || 1) * 3600
+			return formatDate(lastFetch + interval)
+		},
+
+		setRefreshIntervalOption(option: { value: number } | null) {
+			if (!option) {
+				return
+			}
+			return this.$store.dispatch(ACTIONS.FEED_SET_REFRESH_INTERVAL, { feed: this.feed, refreshInterval: option.value })
 		},
 
 		async saveFilter() {

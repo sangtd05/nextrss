@@ -1,37 +1,49 @@
-# Nextcloud News app
-![Release status](https://github.com/nextcloud/news/workflows/Build%20and%20publish%20app%20release/badge.svg) ![Integration Tests](https://github.com/nextcloud/news/workflows/Integration%20Tests/badge.svg) ![Frontend tests](https://github.com/nextcloud/news/workflows/Frontend%20tests/badge.svg)
+# NextRSS (fork)
 
-The News app is an RSS/Atom feed aggregator. It offers a [RESTful API](https://nextcloud.github.io/news/developer/#apis) for app developers. The source code is [available on GitHub](https://github.com/nextcloud/news)
+Fork of [nextcloud/news](https://github.com/nextcloud/news), the RSS/Atom feed reader for Nextcloud. This fork is maintained by [sangtd05](https://github.com/sangtd05) and adds a few workflow and reading features on top of upstream News 30.x: custom feed icons, per-feed refresh intervals, manual drag-and-drop sidebar ordering, hiding empty feeds and folders, per-feed refresh, and the Calino theme. For upstream documentation, see the [News documentation](https://nextcloud.github.io/news/).
 
-You can install it via the integrated app store browser in Nextcloud, [News in the appstore](https://apps.nextcloud.com/apps/news).
+## Deploy to a Nextcloud container
 
-## Documentation
-The documentation can be found [here](https://nextcloud.github.io/news/), the source of the documentation is on [GitHub](https://github.com/nextcloud/news/blob/master/docs)
+Nextcloud in a container named `nextcloud`. The example uses podman; use docker instead if that is what the server runs. Requires Nextcloud 33–35, PHP 8.4+, a supported database (MySQL, PostgreSQL or SQLite), and system cron. Automatic feed updates also need outbound HTTP/HTTPS.
 
-### Common Guides
+```sh
+V=30.0.1
+T=/tmp/news.tar.gz
+D=/var/www/html/custom_apps/news
+curl -fL -o $T https://github.com/sangtd05/nextrss/releases/download/v$V/news.tar.gz
+curl -fL -o /tmp/SHA256SUMS.txt https://github.com/sangtd05/nextrss/releases/download/v$V/SHA256SUMS.txt
+(cd /tmp && sha256sum -c SHA256SUMS.txt)
+podman cp $T nextcloud:/tmp/news.tar.gz
+podman exec nextcloud mkdir -p $D
+podman exec nextcloud tar -xzf /tmp/news.tar.gz -C $D --strip-components=1
+podman exec nextcloud chown -R www-data:www-data $D
+podman exec nextcloud rm -f /tmp/news.tar.gz
+podman exec -u www-data nextcloud php occ app:enable news
+```
 
-There are some small guides for dealing with common setup and issues.
+- Replace `V=30.0.1` with the release to install (see the [releases page](https://github.com/sangtd05/nextrss/releases)). The tarball is a plain copy of the app folder.
+- For a clean overwrite of an existing install, delete everything in the app folder before extracting, then run `occ upgrade` instead of `occ app:enable`.
+- News requires a working Nextcloud background job runner. Run `php -f /var/www/html/cron.php` every 5 minutes from cron (or configure the equivalent systemd timer); without it feeds are not refreshed automatically.
 
-* [Troubleshooting Guide](docs/troubleshooting.md)
-* [Integration Guide](docs/features/integration.md)
+## Update
 
+The fork is released from `main` by the build workflow. Install a newer release with the same deploy commands using the new `V`, replacing the existing app folder before extracting and running `occ upgrade`:
 
-## Bugs
-Please read the [appropriate section in the contributing notices](https://github.com/nextcloud/news/blob/master/CONTRIBUTING.md#issues)
+```sh
+podman exec -u www-data nextcloud php occ upgrade
+```
 
-## Updating Notices
-To receive notifications when a new News app version was released, simply add the following Atom feed in your currently installed News app:
+Manual updates do not remove your feeds, folders or read state; they live in the Nextcloud database and app data.
 
-    https://github.com/nextcloud/news/releases.atom
+## Features added in this fork
 
-## Screenshots
-![](https://raw.githubusercontent.com/nextcloud/news/master/screenshots/1.png)
+- Custom feed icons, stored in app data and used by the favicon endpoints.
+- Per-feed refresh interval from 1 to 24 hours in feed settings.
+- Drag-and-drop manual ordering of feeds and folders in the sidebar, stored per user in Nextcloud user config.
+- Hide feeds and folders without unread articles.
+- Refresh a single feed from its action menu.
+- Calino dark theme in News settings.
 
-## Maintainers
+## License
 
-* [Benjamin Brahmer](https://github.com/Grotax)
-* [Sean Molenaar](https://github.com/SMillerDev)
-
-### Special thanks to the Feed-IO library
-Feed-io takes care of fetching feeds and processing them.
-[alexdebril/feed-io](https://github.com/alexdebril/feed-io)
+AGPL-3.0-or-later, see `COPYING`. Nextcloud News is by [Benjamin Brahmer](https://github.com/Grotax), [Sean Molenaar](https://github.com/SMillerDev), the original authors and contributors; this fork is maintained by [sangtd05](https://github.com/sangtd05).

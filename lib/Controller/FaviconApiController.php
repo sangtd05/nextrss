@@ -38,10 +38,12 @@ class FaviconApiController extends ApiController
     #[NoAdminRequired]
     public function get(string $feedUrlHash)
     {
-        $feed_logo = null;
-        $logo_hash = $this->appData->getFileContent(Constants::LOGO_INFO_DIR, 'img_'.$feedUrlHash);
-        if ($logo_hash) {
-            $feed_logo = $this->appData->getFileContent(Constants::LOGO_IMAGE_DIR, $logo_hash);
+        $feed_logo = $this->appData->getFileContent(Constants::LOGO_CUSTOM_DIR, $feedUrlHash);
+        if (!$feed_logo) {
+            $logo_hash = $this->appData->getFileContent(Constants::LOGO_INFO_DIR, 'img_'.$feedUrlHash);
+            if ($logo_hash) {
+                $feed_logo = $this->appData->getFileContent(Constants::LOGO_IMAGE_DIR, $logo_hash);
+            }
         }
         if (!$feed_logo) {
             $feed_logo = file_get_contents(__DIR__ . '/../../img/rss.svg');

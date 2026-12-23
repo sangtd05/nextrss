@@ -4,6 +4,11 @@
 		<MoveFeed v-if="showMoveFeed" :feeds="[feedToMove]" @close="closeMoveFeed()" />
 		<FeedInfoTable v-if="showFeedSettings" @close="closeFeedSettings()" />
 		<AppSettingsDialog v-if="showSettings" @close="closeSettings()" />
+		<FeedIconDialog
+			v-if="iconFeed"
+			:feed="iconFeed"
+			@close="closeIconDialog()"
+			@saved="onIconSaved" />
 		<NcAppNavigationNew
 			:text="t('news', 'Subscribe')"
 			buttonId="new-feed-button"
@@ -90,14 +95,28 @@
 					:to="isFolder(topLevelItem) ? { name: ROUTES.FOLDER, params: { folderId: topLevelItem.id.toString() } } : { name: ROUTES.FEED, params: { feedId: topLevelItem.id.toString() } }"
 					:allowCollapse="isFolder(topLevelItem)"
 					:forceMenu="true"
+					:draggable="true"
+					:class="itemDragClass(topLevelItem, 'top')"
+					@dragstart.stop="onDragStart($event, topLevelItem, 'top')"
+					@dragover.stop="onDragOver($event, topLevelItem, 'top')"
+					@dragleave.stop="onDragLeave($event, topLevelItem, 'top')"
+					@drop.stop="onDrop($event, topLevelItem, 'top')"
+					@dragend="onDragEnd"
 					@update:open="toggleFolderState(topLevelItem)">
 					<NcAppNavigationItem
 						v-for="feed in sortedFolderFeeds(topLevelItem)"
 						v-show="showItem(feed)"
-						:key="feed.name"
+						:key="feed.id"
 						:ref="'feed-' + feed.id"
 						:name="feed.title"
-						:to="{ name: ROUTES.FEED, params: { feedId: feed.id.toString() } }">
+						:to="{ name: ROUTES.FEED, params: { feedId: feed.id.toString() } }"
+						:draggable="true"
+						:class="itemDragClass(feed, topLevelItem.id)"
+						@dragstart.stop="onDragStart($event, feed, topLevelItem.id)"
+						@dragover.stop="onDragOver($event, feed, topLevelItem.id)"
+						@dragleave.stop="onDragLeave($event, feed, topLevelItem.id)"
+						@drop.stop="onDrop($event, feed, topLevelItem.id)"
+						@dragend="onDragEnd">
 						<template #icon>
 							<span style="width: 16px; height: 16px; background-size: contain;" :style="{ backgroundImage: 'url(' + feedIcon(feed) + ')' }" />
 						</template>
@@ -112,7 +131,7 @@
 						</template>
 
 						<template #actions>
-							<SidebarFeedLinkActions :feedId="feed.id" @openMoveDialog="openMoveFeed(feed)" />
+							<SidebarFeedLinkActions :feedId="feed.id" @openMoveDialog="openMoveFeed(feed)" @openIconDialog="openIconFeed(feed)" />
 						</template>
 					</NcAppNavigationItem>
 					<template #icon>
@@ -134,7 +153,8 @@
 						<SidebarFeedLinkActions
 							v-if="topLevelItem.name === undefined && !topLevelItem.url.includes('news/sharedwithme')"
 							:feedId="topLevelItem.id"
-							@openMoveDialog="openMoveFeed(topLevelItem)" />
+							@openMoveDialog="openMoveFeed(topLevelItem)"
+							@openIconDialog="openIconFeed(topLevelItem)" />
 						<NcActionButton
 							v-if="topLevelItem.name !== undefined"
 							icon="icon-checkmark"
@@ -217,12 +237,60 @@ import PlusIcon from 'vue-material-design-icons/Plus.vue'
 import RssIcon from 'vue-material-design-icons/Rss.vue'
 import AddFeed from './AddFeed.vue'
 import AppSettingsDialog from './modals/AppSettingsDialog.vue'
+import FeedIconDialog from './modals/FeedIconDialog.vue'
 import FeedInfoTable from './modals/FeedInfoTable.vue'
 import MoveFeed from './MoveFeed.vue'
 import SidebarFeedLinkActions from './SidebarFeedLinkActions.vue'
 import { ROUTES } from '../routes/index.ts'
 import { ACTIONS } from '../store/index.ts'
 import { API_ROUTES } from '../types/ApiRoutes.ts'
+
+interface FeedOrder {
+	top: string[]
+	folders: Record<string, string[]>
+}
+
+function isFolderItem(item: Feed | Folder): item is Folder {
+	return (item as Folder).name !== undefined
+}
+
+function itemOrderKey(item: Feed | Folder) {
+	return `${isFolderItem(item) ? 'folder' : 'feed'}:${item.id}`
+}
+
+function parseFeedOrder(raw: string | undefined): FeedOrder {
+	try {
+		const parsed = JSON.parse(raw || '{}')
+		return {
+			top: Array.isArray(parsed?.top) ? parsed.top : [],
+			folders: parsed?.folders && typeof parsed.folders === 'object' ? parsed.folders : {},
+		}
+	} catch {
+		return { top: [], folders: {} }
+	}
+}
+
+function applyFeedOrder<T extends Feed | Folder>(items: T[], keys: string[] | undefined): T[] {
+	if (!keys || keys.length === 0) {
+		return items
+	}
+	const index = new Map(keys.map((key, position) => [key, position]))
+	return items
+		.map((item, position) => ({ item, position, order: index.get(itemOrderKey(item)) }))
+		.sort((a, b) => {
+			if (a.order !== undefined && b.order !== undefined) {
+				return a.order - b.order
+			}
+			if (a.order !== undefined) {
+				return -1
+			}
+			if (b.order !== undefined) {
+				return 1
+			}
+			return a.position - b.position
+		})
+		.map(({ item }) => item)
+}
 
 export default defineComponent({
 	name: 'SidebarNavigation',
@@ -248,6 +316,7 @@ export default defineComponent({
 		SidebarFeedLinkActions,
 		FeedInfoTable,
 		AppSettingsDialog,
+		FeedIconDialog,
 	},
 
 	data: () => {
@@ -258,6 +327,10 @@ export default defineComponent({
 			showMoveFeed: false,
 			showSettings: false,
 			feedToMove: undefined,
+			iconFeed: undefined,
+			iconVersions: {},
+			dragItem: null as { type: 'feed' | 'folder', id: number, parentId: number | 'top' } | null,
+			dropTarget: null as { parentId: number | 'top', key: string, pos: 'before' | 'after' } | null,
 			pollInterval: null,
 		}
 	},
@@ -284,7 +357,8 @@ export default defineComponent({
 				...folders,
 			]
 
-			return navItems
+			const order = parseFeedOrder(this.$store.getters.feedOrder)
+			return applyFeedOrder(navItems, order.top)
 		},
 
 		GroupedStars(): Array<Feed> {
@@ -308,6 +382,10 @@ export default defineComponent({
 
 		showAll() {
 			return this.$store.getters.showAll
+		},
+
+		unreadHideEmpty() {
+			return this.$store.getters.unreadHideEmpty !== false
 		},
 
 		navFolder() {
@@ -439,6 +517,24 @@ export default defineComponent({
 			this.showAddFeed = false
 		},
 
+		openIconFeed(feed) {
+			this.iconFeed = feed
+		},
+
+		closeIconDialog() {
+			this.iconFeed = undefined
+		},
+
+		onIconSaved(feed) {
+			if (feed?.urlHash) {
+				this.iconVersions = {
+					...this.iconVersions,
+					[feed.urlHash]: Date.now(),
+				}
+			}
+			this.iconFeed = undefined
+		},
+
 		openMoveFeed(feed) {
 			this.feedToMove = feed
 			this.showMoveFeed = true
@@ -511,7 +607,7 @@ export default defineComponent({
 		},
 
 		showItem(item: Feed | Folder) {
-			if (this.showAll) {
+			if (this.showAll || !this.unreadHideEmpty) {
 				return true
 			}
 			if (this.isFolder(item)) {
@@ -529,7 +625,132 @@ export default defineComponent({
 		},
 
 		sortedFolderFeeds(item: Feed | Folder) {
-			return this.isFolder(item) ? item.feeds.slice().sort((a, b) => (b.pinned === true) - (a.pinned === true)) : []
+			if (!this.isFolder(item)) {
+				return []
+			}
+			const feeds = (item.feeds || []).slice().sort((a, b) => (b.pinned === true) - (a.pinned === true))
+			const order = parseFeedOrder(this.$store.getters.feedOrder)
+			return applyFeedOrder(feeds, order.folders[String(item.id)])
+		},
+
+		itemDragClass(item: Feed | Folder, parentId: number | 'top') {
+			const baseKey = itemOrderKey(item)
+			const classes = []
+			if (this.dragItem && this.dragItem.type === (isFolderItem(item) ? 'folder' : 'feed') && this.dragItem.id === item.id) {
+				classes.push('nav-dragging')
+			}
+			if (this.dropTarget && this.dropTarget.parentId === parentId && this.dropTarget.key === baseKey) {
+				classes.push(this.dropTarget.pos === 'before' ? 'nav-drop-before' : 'nav-drop-after')
+			}
+			return classes.join(' ')
+		},
+
+		onDragStart(event: DragEvent, item: Feed | Folder, parentId: number | 'top') {
+			this.dragItem = {
+				type: isFolderItem(item) ? 'folder' : 'feed',
+				id: item.id,
+				parentId,
+			}
+			this.dropTarget = null
+			if (event.dataTransfer) {
+				event.dataTransfer.effectAllowed = 'move'
+				event.dataTransfer.setData('text/plain', itemOrderKey(item))
+			}
+		},
+
+		onDragOver(event: DragEvent, item: Feed | Folder, parentId: number | 'top') {
+			if (!this.dragItem || this.dragItem.parentId !== parentId) {
+				return
+			}
+			const targetType = isFolderItem(item) ? 'folder' : 'feed'
+			if (parentId !== 'top' && (targetType !== 'feed' || this.dragItem.type !== 'feed')) {
+				return
+			}
+			if (this.dragItem.type === targetType && this.dragItem.id === item.id) {
+				return
+			}
+			event.preventDefault()
+			const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+			const pos = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+			this.dropTarget = { parentId, key: itemOrderKey(item), pos }
+			if (event.dataTransfer) {
+				event.dataTransfer.dropEffect = 'move'
+			}
+		},
+
+		onDragLeave(event: DragEvent, item: Feed | Folder, parentId: number | 'top') {
+			if (this.dropTarget && this.dropTarget.parentId === parentId && this.dropTarget.key === itemOrderKey(item)) {
+				this.dropTarget = null
+			}
+		},
+
+		async onDrop(event: DragEvent, item: Feed | Folder, parentId: number | 'top') {
+			event.preventDefault()
+			const drag = this.dragItem
+			const target = this.dropTarget
+			if (!drag || drag.parentId !== parentId) {
+				this.resetDrag()
+				return
+			}
+			const targetType = isFolderItem(item) ? 'folder' : 'feed'
+			if (targetType !== drag.type && parentId !== 'top') {
+				this.resetDrag()
+				return
+			}
+			const dragKey = `${drag.type}:${drag.id}`
+			const targetKey = itemOrderKey(item)
+			const pos = target && target.key === targetKey ? target.pos : 'after'
+			this.resetDrag()
+			if (dragKey === targetKey) {
+				return
+			}
+
+			const order = parseFeedOrder(this.$store.getters.feedOrder)
+			if (parentId === 'top') {
+				const keys = this.topLevelNav.map(itemOrderKey)
+				const rest = keys.filter((key) => key !== dragKey)
+				const targetIndex = rest.indexOf(targetKey)
+				if (targetIndex === -1) {
+					return
+				}
+				rest.splice(pos === 'before' ? targetIndex : targetIndex + 1, 0, dragKey)
+				order.top = rest
+			} else {
+				const folder = this.$store.getters.folders.find((entry: Folder) => entry.id === parentId)
+				if (!folder) {
+					return
+				}
+				const keys = this.sortedFolderFeeds(folder).map(itemOrderKey)
+				const rest = keys.filter((key) => key !== dragKey)
+				const targetIndex = rest.indexOf(targetKey)
+				if (targetIndex === -1) {
+					return
+				}
+				rest.splice(pos === 'before' ? targetIndex : targetIndex + 1, 0, dragKey)
+				order.folders = { ...order.folders, [String(parentId)]: rest }
+			}
+			await this.saveFeedOrder(order)
+		},
+
+		onDragEnd() {
+			this.resetDrag()
+		},
+
+		resetDrag() {
+			this.dragItem = null
+			this.dropTarget = null
+		},
+
+		async saveFeedOrder(order: FeedOrder) {
+			const value = JSON.stringify(order)
+			this.$store.commit('feedOrder', { value })
+			const url = generateOcsUrl('/apps/provisioning_api/api/v1/config/users/news/feedOrder')
+			try {
+				await axios.post(url, { configValue: value })
+			} catch (e) {
+				showError(t('news', 'Unable to save feed order'))
+				console.error('Unable to save feed order', e)
+			}
 		},
 
 		getFeedIndex(direction) {
@@ -601,7 +822,8 @@ export default defineComponent({
 		},
 
 		feedIcon(feed: Feed) {
-			return API_ROUTES.FAVICON + '/' + feed.urlHash
+			const version = feed.urlHash ? this.iconVersions[feed.urlHash] : undefined
+			return API_ROUTES.FAVICON + '/' + feed.urlHash + (version ? '?v=' + version : '')
 		},
 	},
 })

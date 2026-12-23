@@ -722,12 +722,11 @@ export default defineComponent({
 	}
 
 	.article {
-		padding: 0 50px 50px 50px;
+		padding: 0 32px 50px 32px;
 		width: 100%;
 		height: 100%;
-		max-width: 1024px;
-		margin-inline: auto;
-		margin-inline-end: auto;
+		max-width: none;
+		margin-inline: 0;
 	}
 
 	.article video {

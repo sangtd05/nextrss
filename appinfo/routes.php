@@ -52,6 +52,8 @@ return ['routes' => [
 ['name' => 'feed#getFilter', 'url' => '/feeds/{feedId}/filter', 'verb' => 'GET'],
 ['name' => 'feed#saveFilter', 'url' => '/feeds/{feedId}/filter', 'verb' => 'POST'],
 ['name' => 'feed#deleteFilter', 'url' => '/feeds/{feedId}/filter', 'verb' => 'DELETE'],
+['name' => 'feed_icon#set', 'url' => '/feeds/{feedId}/icon', 'verb' => 'POST'],
+['name' => 'feed_icon#delete', 'url' => '/feeds/{feedId}/icon', 'verb' => 'DELETE'],
 
 // items
 ['name' => 'item#index', 'url' => '/items', 'verb' => 'GET'],

@@ -2,7 +2,7 @@
 	<NcAppContent
 		:layout="layout"
 		:showDetails="showDetails"
-		:listMaxWidth="100"
+		:listMaxWidth="50"
 		@update:showDetails="showItem(false)">
 		<template #list>
 			<NcAppContentList>
@@ -379,6 +379,7 @@ onUpdated(() => {
 }
 
 .feed-item-content-wrapper {
+	width: 100%;
 	height: 100%;
 	overflow-y: scroll;
 }

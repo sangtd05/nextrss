@@ -9,12 +9,14 @@ export type Feed = {
 	autoDiscover?: boolean
 	faviconLink?: string
 	id?: number
+	urlHash?: string
 	pinned: boolean
 	preventUpdate: boolean
 	ordering: FEED_ORDER
 	fullTextEnabled: boolean
 	updateMode: FEED_UPDATE_MODE
 	maxUnreadAge: number
+	refreshInterval?: number
 	updateErrorCount: number
 	lastUpdateError: string
 	location: string

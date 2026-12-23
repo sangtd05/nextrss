@@ -20,7 +20,10 @@ export const FEED_ACTION_TYPES = {
 	FEED_SET_FULL_TEXT: 'FEED_SET_FULL_TEXT',
 	FEED_SET_UPDATE_MODE: 'FEED_SET_UPDATE_MODE',
 	FEED_SET_MAX_UNREAD_AGE: 'FEED_SET_MAX_UNREAD_AGE',
+	FEED_SET_REFRESH_INTERVAL: 'FEED_SET_REFRESH_INTERVAL',
 	FEED_SET_TITLE: 'FEED_SET_TITLE',
+	FEED_REFRESH: 'FEED_REFRESH',
+	FEED_SET_ICON: 'FEED_SET_ICON',
 
 	FEED_GET_FILTER: 'FEED_GET_FILTER',
 	FEED_SAVE_FILTER: 'FEED_SAVE_FILTER',
@@ -199,6 +202,16 @@ export const actions = {
 		commit(FEED_MUTATION_TYPES.UPDATE_FEED, { id: feed.id, maxUnreadAge })
 	},
 
+	async [FEED_ACTION_TYPES.FEED_SET_REFRESH_INTERVAL](
+		{ commit }: ActionParams<FeedState>,
+		{ feed, refreshInterval }: { feed: Feed, refreshInterval: number },
+	) {
+		const interval = Math.max(1, Math.min(24, refreshInterval))
+		await FeedService.updateFeed({ feedId: feed.id as number, refreshInterval: interval })
+
+		commit(FEED_MUTATION_TYPES.UPDATE_FEED, { id: feed.id, refreshInterval: interval })
+	},
+
 	async [FEED_ACTION_TYPES.FEED_SET_TITLE](
 		{ commit }: ActionParams<FeedState>,
 		{ feed, title }: { feed: Feed, title: string },
@@ -206,6 +219,24 @@ export const actions = {
 		await FeedService.updateFeed({ feedId: feed.id as number, title })
 
 		commit(FEED_MUTATION_TYPES.UPDATE_FEED, { id: feed.id, title })
+	},
+
+	async [FEED_ACTION_TYPES.FEED_REFRESH](
+		{ dispatch }: ActionParams<FeedState>,
+		{ feed }: { feed: Feed },
+	) {
+		const response = await FeedService.refreshFeed({ feedId: feed.id as number })
+		await dispatch(FEED_ACTION_TYPES.FETCH_FEEDS)
+		return response
+	},
+
+	async [FEED_ACTION_TYPES.FEED_SET_ICON](
+		{ dispatch }: ActionParams<FeedState>,
+		{ feed, icon }: { feed: Feed, icon: string | null },
+	) {
+		const response = await FeedService.setFeedIcon({ feedId: feed.id as number, icon })
+		await dispatch(FEED_ACTION_TYPES.FETCH_FEEDS)
+		return response
 	},
 
 	async [FEED_ACTION_TYPES.FEED_GET_FILTER](
