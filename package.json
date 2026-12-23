@@ -38,6 +38,13 @@
   "resolutions": {
     "natives": "1.1.3"
   },
+  "overrides": {
+    "axios": "^1.23.0",
+    "domutils": "^4.1.2",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.22",
+    "semver": "^7.8.6"
+  },
   "private": true,
   "homepage": "https://github.com/nextcloud/news",
   "type": "module",
