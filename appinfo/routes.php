@@ -31,6 +31,9 @@ return ['routes' => [
 // admin
 ['name' => 'admin#update', 'url' => '/admin', 'verb' => 'PUT'],
 ['name' => 'admin#migrate', 'url' => '/admin/migrate', 'verb' => 'POST'],
+['name' => 'admin#selfUpdateStatus', 'url' => '/admin/self-update/status', 'verb' => 'GET'],
+['name' => 'admin#selfUpdate', 'url' => '/admin/self-update', 'verb' => 'POST'],
+['name' => 'admin#updateSettings', 'url' => '/admin/self-update/settings', 'verb' => 'POST'],
 
 // folders
 ['name' => 'folder#index', 'url' => '/folders', 'verb' => 'GET'],

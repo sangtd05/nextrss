@@ -54,6 +54,19 @@ class Notifier implements INotifier
             case 'shared_article':
                 return $this->prepareSharedArticle($notification, $l);
 
+            case 'update_available':
+                $params = $notification->getSubjectParameters();
+                $version = $params['version'] ?? '';
+                $notification->setParsedSubject($l->t('News %1$s is available', [$version]));
+                $notification->setIcon($this->urlGenerator->getAbsoluteURL(
+                    $this->urlGenerator->imagePath(Application::NAME, 'app-dark.svg')
+                ));
+                $notification->setLink($this->urlGenerator->linkToRouteAbsolute(
+                    'settings.AdminSettings.index',
+                    ['section' => 'news']
+                ));
+                return $notification;
+
             default:
                 throw new UnknownNotificationException();
         }

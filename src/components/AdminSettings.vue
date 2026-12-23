@@ -125,6 +125,53 @@ SPDX-Licence-Identifier: AGPL-3.0-or-later
 		<p class="settings-hint">
 			{{ t("news", "Enable this to use the calculated next update time for feed updates. Disable to update feeds based solely on the update interval.") }}
 		</p>
+
+		<div class="field self-update-field">
+			<h3>{{ t('news', 'News self-update') }}</h3>
+			<p>{{ t('news', 'Installed version: {version}', { version: selfUpdate.installed }) }}</p>
+			<NcNoteCard v-if="selfUpdate.error" type="error">
+				{{ selfUpdate.error }}
+			</NcNoteCard>
+			<NcNoteCard v-else-if="selfUpdate.available" type="warning">
+				{{ t('news', 'Update available: {version}', { version: selfUpdate.latest }) }}
+			</NcNoteCard>
+			<NcNoteCard v-else-if="selfUpdate.latest" type="success">
+				{{ t('news', 'Up to date') }}
+			</NcNoteCard>
+			<div class="self-update-actions">
+				<NcButton
+					v-if="selfUpdate.available"
+					variant="primary"
+					:disabled="updatingSelf"
+					@click="updateSelf">
+					{{ t('news', 'Update News') }}
+				</NcButton>
+				<NcButton :disabled="checkingSelfUpdate || updatingSelf" @click="refreshSelfUpdate(true)">
+					{{ t('news', 'Check for updates') }}
+				</NcButton>
+			</div>
+			<div class="field">
+				<NcCheckboxRadioSwitch
+					:modelValue="autoUpdate"
+					type="switch"
+					@update:modelValue="setAutoUpdate">
+					{{ t('news', 'Install new releases automatically (checked daily by the background job)') }}
+				</NcCheckboxRadioSwitch>
+			</div>
+			<p class="settings-hint">
+				{{ t('news', 'Without a token GitHub allows 60 release lookups per hour from this server. A token with no scopes raises that to 5000.') }}
+			</p>
+			<div class="self-update-token">
+				<NcTextField
+					v-model:modelValue="githubToken"
+					type="password"
+					:label="t('news', 'GitHub token (optional)')"
+					:labelVisible="true"
+					:placeholder="githubTokenSet ? t('news', 'A token is set') : 'github_pat_…'" />
+				<NcButton @click="saveGithubToken">{{ t('news', 'Save') }}</NcButton>
+				<NcButton v-if="githubTokenSet" @click="clearGithubToken">{{ t('news', 'Clear') }}</NcButton>
+			</div>
+		</div>
 	</NcSettingsSection>
 </template>
 
@@ -133,7 +180,8 @@ import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { confirmPassword } from '@nextcloud/password-confirmation'
-import { generateOcsUrl } from '@nextcloud/router'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
@@ -165,6 +213,7 @@ const lastLogoPurge = loadState('news', 'lastLogoPurge')
 export default {
 	name: 'AdminSettings',
 	components: {
+		NcButton,
 		NcCheckboxRadioSwitch,
 		NcSettingsSection,
 		NcTextField,
@@ -185,6 +234,12 @@ export default {
 			lastCron,
 			relativeLastLogoPurge: formatDateRelative(lastLogoPurge),
 			lastLogoPurge,
+			selfUpdate: { installed: '', latest: null, available: false, error: null },
+			autoUpdate: false,
+			githubTokenSet: false,
+			githubToken: '',
+			checkingSelfUpdate: false,
+			updatingSelf: false,
 		}
 	},
 
@@ -198,7 +253,69 @@ export default {
 		},
 	},
 
+	mounted() {
+		this.refreshSelfUpdate(false)
+	},
+
 	methods: {
+		async refreshSelfUpdate(check = false) {
+			this.checkingSelfUpdate = true
+			try {
+				const { data } = await axios.get(generateUrl('/apps/news/admin/self-update/status'), {
+					params: { check },
+				})
+				this.selfUpdate = data.self
+				this.autoUpdate = data.settings.autoUpdate
+				this.githubTokenSet = data.settings.githubToken
+			} catch (e) {
+				this.selfUpdate = { installed: '', latest: null, available: false, error: e.response?.data?.error ?? e.message }
+			} finally {
+				this.checkingSelfUpdate = false
+			}
+		},
+
+		async updateSelf() {
+			this.updatingSelf = true
+			try {
+				const { data } = await axios.post(generateUrl('/apps/news/admin/self-update'))
+				showSuccess(data.updated
+					? t('news', 'News updated to {version}', { version: data.to })
+					: t('news', 'News is already up to date'))
+				await this.refreshSelfUpdate(true)
+			} catch (e) {
+				showError(e.response?.data?.error ?? e.message ?? t('news', 'Update failed'))
+			} finally {
+				this.updatingSelf = false
+			}
+		},
+
+		async saveSelfUpdateSettings(patch) {
+			try {
+				const { data } = await axios.post(generateUrl('/apps/news/admin/self-update/settings'), patch)
+				this.autoUpdate = data.autoUpdate
+				this.githubTokenSet = data.githubToken
+				showSuccess(t('news', 'Saved'))
+			} catch (e) {
+				showError(e.response?.data?.error ?? e.message ?? t('news', 'Could not save the settings'))
+			}
+		},
+
+		setAutoUpdate(value) {
+			this.autoUpdate = value
+			this.saveSelfUpdateSettings({ autoUpdate: value })
+		},
+
+		saveGithubToken() {
+			const token = this.githubToken
+			this.githubToken = ''
+			this.saveSelfUpdateSettings({ githubToken: token })
+		},
+
+		clearGithubToken() {
+			this.githubToken = ''
+			this.saveSelfUpdateSettings({ githubToken: '' })
+		},
+
 		async update(key, value) {
 			await confirmPassword()
 			const url = generateOcsUrl(
@@ -248,6 +365,18 @@ export default {
 
 	.input-field {
 		max-width: 350px;
+	}
+
+	.self-update-field {
+		margin-top: 2rem;
+	}
+
+	.self-update-actions,
+	.self-update-token {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.75rem 0;
 	}
 }
 </style>
